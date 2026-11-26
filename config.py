@@ -22,6 +22,7 @@ COINGECKO_API_KEY = os.getenv("COINGECKO_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
+ETHERSCAN_API_KEY = os.getenv("ETHERSCAN_API_KEY", "")
 
 # Telegram notifications (optional)
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")

@@ -708,6 +708,8 @@ def main():
     parser.add_argument("--alpha",      action="store_true", help="Алиас для --asymmetric")
     parser.add_argument("--custodians", action="store_true", help="[Custodians] Скан PR BitGo, Fireblocks и Coinbase SDK на ранние листинги")
     parser.add_argument("--listings",   action="store_true", help="Алиас для --custodians")
+    parser.add_argument("--mm",         action="store_true", help="[MM] Ончейн-скан кошельков Wintermute и DWF Labs")
+    parser.add_argument("--mm-tracker", action="store_true", help="Алиас для --mm")
     parser.add_argument("--radar",      action="store_true", help="Запустить поиск Emerging/Incubator проектов")
     parser.add_argument("--sentiment",  action="store_true", help="[Sentiment] Скан рыночного сентимента (Fear & Greed, CryptoPanic, RSS)")
     parser.add_argument("--news",       action="store_true", help="Алиас для --sentiment")
@@ -779,6 +781,9 @@ def main():
     elif args.custodians or args.listings:
         from src.scouts.custodian_watcher import run_custodian_scan
         run_custodian_scan(force_refresh=args.refresh)
+    elif args.mm or args.mm_tracker:
+        from src.scouts.mm_tracker import run_mm_scan
+        run_mm_scan(force_refresh=args.refresh)
     elif args.asymmetric or args.alpha:
         run_asymmetric_screening(top_n=args.top, force_refresh=args.refresh)
     elif args.risk or args.risk_audit:

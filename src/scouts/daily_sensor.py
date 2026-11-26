@@ -319,11 +319,37 @@ def run_daily_sensor(force_refresh: bool = False) -> List[Dict[str, Any]]:
         for cs in custodian_signals[:3]:
             print(f"  • [{cs['custodian']}] Токен {cs['asset_detected']} ({cs['status']}, {cs['confidence_pct']:.0f}%): {cs['pr_title']}")
 
+    # 6. Market Maker Onchain Tracker (Wintermute, DWF Labs token flows)
+    mm_signals = []
+    try:
+        from src.scouts.mm_tracker import MMTracker
+        mm = MMTracker()
+        mm_res = mm.scan_all_mms(force_refresh=force_refresh, limit_per_wallet=5)
+        mm_signals = mm_res.get("transfers", [])
+    except Exception as e:
+        print(f"[Warning] MM onchain tracker notice: {e}")
+
+    if mm_signals:
+        print("\n" + "-" * 70)
+        print("🏦 СИГНАЛЫ МАРКЕТМЕЙКЕРОВ (WINTERMUTE / DWF LABS):")
+        print("-" * 70)
+        for ms in mm_signals[:3]:
+            amt = ms.get("amount", 0.0)
+            amt_str = f"{amt:,.1f}" if amt < 1_000_000 else f"{amt / 1_000_000:.2f}M"
+            print(f"  • [{ms['mm_name']}] {ms['symbol']} ({amt_str} токенов): {ms['direction']} | {ms.get('portfolio_context', 'Radar')}")
+
     print("\n" + "=" * 70)
     print("[Telegram] Отправка ежедневного отчёта...")
     try:
         from src.notifications.telegram import notify_daily_heartbeat
-        notify_daily_heartbeat(anomalies, buy_triggers, options_alerts=pinning_alerts, sentiment=sentiment_data, custodian_signals=custodian_signals)
+        notify_daily_heartbeat(
+            anomalies,
+            buy_triggers,
+            options_alerts=pinning_alerts,
+            sentiment=sentiment_data,
+            custodian_signals=custodian_signals,
+            mm_signals=mm_signals,
+        )
         print("[OK] Ежедневный отчёт успешно доставлен в Telegram.")
     except Exception as e:
         print(f"[!] Ошибка отправки: {e}")

@@ -138,10 +138,11 @@ def notify_daily_heartbeat(
     options_alerts: Optional[List[Dict[str, Any]]] = None,
     sentiment: Optional[Dict[str, Any]] = None,
     custodian_signals: Optional[List[Dict[str, Any]]] = None,
+    mm_signals: Optional[List[Dict[str, Any]]] = None,
 ) -> None:
     """
     Sends daily status report to Telegram.
-    If anomalies, buy_triggers, options_alerts, sentiment, or custodian signals exist -> highlights them.
+    If anomalies, buy_triggers, options_alerts, sentiment, custodian, or MM signals exist -> highlights them.
     If calm -> confirms portfolio health and status.
     """
     from datetime import datetime
@@ -151,6 +152,14 @@ def notify_daily_heartbeat(
         lines.append("🔍 <b>Сигналы предлистинга (Кастодианы BitGo/Coinbase):</b>")
         for cs in custodian_signals[:3]:
             lines.append(f"  • <b>{cs['custodian']}</b>: токен <code>{cs['asset_detected']}</code> ({cs['status']}, {cs['confidence_pct']:.0f}%) ➔ <i>{cs['pr_title'][:60]}</i>")
+        lines.append("")
+
+    if mm_signals:
+        lines.append("🏦 <b>Ончейн-потоки маркетмейкеров (Wintermute/DWF):</b>")
+        for ms in mm_signals[:3]:
+            amt = ms.get("amount", 0.0)
+            amt_str = f"{amt:,.0f}" if amt < 1_000_000 else f"{amt / 1_000_000:.2f}M"
+            lines.append(f"  • <b>{ms['mm_name']}</b>: <code>{ms['symbol']}</code> ({amt_str}) ➔ <i>{ms['direction']}</i>")
         lines.append("")
 
     if sentiment:
