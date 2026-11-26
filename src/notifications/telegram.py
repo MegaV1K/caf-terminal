@@ -137,14 +137,21 @@ def notify_daily_heartbeat(
     buy_triggers: List[Dict[str, Any]],
     options_alerts: Optional[List[Dict[str, Any]]] = None,
     sentiment: Optional[Dict[str, Any]] = None,
+    custodian_signals: Optional[List[Dict[str, Any]]] = None,
 ) -> None:
     """
     Sends daily status report to Telegram.
-    If anomalies, buy_triggers, options_alerts, or sentiment alerts exist -> highlights them.
+    If anomalies, buy_triggers, options_alerts, sentiment, or custodian signals exist -> highlights them.
     If calm -> confirms portfolio health and status.
     """
     from datetime import datetime
     lines = ["<b>⚡ CAF-Terminal | Ежедневный Утренний Отчёт</b>\n"]
+
+    if custodian_signals:
+        lines.append("🔍 <b>Сигналы предлистинга (Кастодианы BitGo/Coinbase):</b>")
+        for cs in custodian_signals[:3]:
+            lines.append(f"  • <b>{cs['custodian']}</b>: токен <code>{cs['asset_detected']}</code> ({cs['status']}, {cs['confidence_pct']:.0f}%) ➔ <i>{cs['pr_title'][:60]}</i>")
+        lines.append("")
 
     if sentiment:
         fng = sentiment.get("fear_and_greed", {})

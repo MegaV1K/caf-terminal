@@ -302,11 +302,28 @@ def run_daily_sensor(force_refresh: bool = False) -> List[Dict[str, Any]]:
             print(f"  • [{pa['asset']}] Спот ${pa['spot_price']:,.2f} в {pa['distance_pct']:.1f}% от {pa['instrument']} (Pinning: ${pa['pinning_level']:,.2f})")
             print(f"    ➔ {pa['reaction']} (OI: {pa['open_interest']:,.0f} {pa['asset']})")
 
+    # 5. Custodian PR Watcher (BitGo, Coinbase SDK, Fireblocks pre-listing signals)
+    custodian_signals = []
+    try:
+        from src.scouts.custodian_watcher import CustodianWatcher
+        cw = CustodianWatcher()
+        c_res = cw.scan_all_custodians(force_refresh=force_refresh)
+        custodian_signals = c_res.get("signals", [])
+    except Exception as e:
+        print(f"[Warning] Custodian PR check notice: {e}")
+
+    if custodian_signals:
+        print("\n" + "-" * 70)
+        print("🔍 СИГНАЛЫ ПРЕДЛИСТИНГА (CUSTODIAN GITHUB WATCHER):")
+        print("-" * 70)
+        for cs in custodian_signals[:3]:
+            print(f"  • [{cs['custodian']}] Токен {cs['asset_detected']} ({cs['status']}, {cs['confidence_pct']:.0f}%): {cs['pr_title']}")
+
     print("\n" + "=" * 70)
     print("[Telegram] Отправка ежедневного отчёта...")
     try:
         from src.notifications.telegram import notify_daily_heartbeat
-        notify_daily_heartbeat(anomalies, buy_triggers, options_alerts=pinning_alerts, sentiment=sentiment_data)
+        notify_daily_heartbeat(anomalies, buy_triggers, options_alerts=pinning_alerts, sentiment=sentiment_data, custodian_signals=custodian_signals)
         print("[OK] Ежедневный отчёт успешно доставлен в Telegram.")
     except Exception as e:
         print(f"[!] Ошибка отправки: {e}")

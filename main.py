@@ -706,6 +706,8 @@ def main():
     parser.add_argument("--dossier",    type=str, default="", help="Алиас для --deep-dive")
     parser.add_argument("--asymmetric", action="store_true", help="[Alpha] Поиск и скоринг 50x–100x асимметричных активов")
     parser.add_argument("--alpha",      action="store_true", help="Алиас для --asymmetric")
+    parser.add_argument("--custodians", action="store_true", help="[Custodians] Скан PR BitGo, Fireblocks и Coinbase SDK на ранние листинги")
+    parser.add_argument("--listings",   action="store_true", help="Алиас для --custodians")
     parser.add_argument("--radar",      action="store_true", help="Запустить поиск Emerging/Incubator проектов")
     parser.add_argument("--sentiment",  action="store_true", help="[Sentiment] Скан рыночного сентимента (Fear & Greed, CryptoPanic, RSS)")
     parser.add_argument("--news",       action="store_true", help="Алиас для --sentiment")
@@ -774,6 +776,9 @@ def main():
         from src.reports.deep_dive import DeepDiveEngine
         engine = DeepDiveEngine()
         engine.generate_dossier(target_ticker, force_refresh=args.refresh)
+    elif args.custodians or args.listings:
+        from src.scouts.custodian_watcher import run_custodian_scan
+        run_custodian_scan(force_refresh=args.refresh)
     elif args.asymmetric or args.alpha:
         run_asymmetric_screening(top_n=args.top, force_refresh=args.refresh)
     elif args.risk or args.risk_audit:

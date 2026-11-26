@@ -255,3 +255,12 @@ class GitHubScout:
     def get_repo_for_symbol(self, symbol: str) -> Optional[str]:
         """Resolves known GitHub repo for a token symbol. Returns None if unknown."""
         return self.KNOWN_REPOS.get(symbol.upper())
+
+    def audit_custodians(self, force_refresh: bool = False) -> Dict[str, Any]:
+        """
+        Scans Tier-1 custodian repositories (BitGo, Coinbase SDK, Fireblocks)
+        for early asset integration PRs before public exchange listings.
+        """
+        from src.scouts.custodian_watcher import CustodianWatcher
+        watcher = CustodianWatcher(cache_dir=self.cache_dir)
+        return watcher.scan_all_custodians(force_refresh=force_refresh)
