@@ -17,6 +17,8 @@ Usage:
 """
 
 import os
+import re
+from html import escape
 from typing import Any, Dict, List, Optional
 import requests
 from config import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
@@ -26,6 +28,7 @@ def notify(message: str, parse_mode: str = "HTML") -> bool:
     """
     Sends a message to the configured Telegram chat.
     Returns True on success, False on failure.
+    Includes fallback to plain text if HTML parsing fails.
     """
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         return False
@@ -40,6 +43,17 @@ def notify(message: str, parse_mode: str = "HTML") -> bool:
             },
             timeout=10,
         )
+        if not resp.ok and parse_mode == "HTML":
+            # Fallback to plain text if HTML parsing or unsupported characters failed
+            clean_text = re.sub(r"<[^>]+>", "", message)
+            resp = requests.post(
+                f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+                json={
+                    "chat_id": TELEGRAM_CHAT_ID,
+                    "text": clean_text,
+                },
+                timeout=10,
+            )
         if not resp.ok:
             print(f"[Telegram] Failed: {resp.status_code} — {resp.text[:200]}")
             return False
@@ -151,7 +165,11 @@ def notify_daily_heartbeat(
     if custodian_signals:
         lines.append("🔍 <b>Сигналы предлистинга (Кастодианы BitGo/Coinbase):</b>")
         for cs in custodian_signals[:3]:
-            lines.append(f"  • <b>{cs['custodian']}</b>: токен <code>{cs['asset_detected']}</code> ({cs['status']}, {cs['confidence_pct']:.0f}%) ➔ <i>{cs['pr_title'][:60]}</i>")
+            c_name = escape(str(cs.get("custodian", "")))
+            c_asset = escape(str(cs.get("asset_detected", "")))
+            c_st = escape(str(cs.get("status", "")))
+            c_title = escape(str(cs.get("pr_title", "")[:60]))
+            lines.append(f"  • <b>{c_name}</b>: токен <code>{c_asset}</code> ({c_st}, {cs['confidence_pct']:.0f}%) -> <i>{c_title}</i>")
         lines.append("")
 
     if mm_signals:
@@ -159,39 +177,53 @@ def notify_daily_heartbeat(
         for ms in mm_signals[:3]:
             amt = ms.get("amount", 0.0)
             amt_str = f"{amt:,.0f}" if amt < 1_000_000 else f"{amt / 1_000_000:.2f}M"
-            lines.append(f"  • <b>{ms['mm_name']}</b>: <code>{ms['symbol']}</code> ({amt_str}) ➔ <i>{ms['direction']}</i>")
+            mm_name = escape(str(ms.get("mm_name", "")))
+            mm_sym = escape(str(ms.get("symbol", "")))
+            mm_dir = escape(str(ms.get("direction", "")))
+            lines.append(f"  • <b>{mm_name}</b>: <code>{mm_sym}</code> ({amt_str}) -> <i>{mm_dir}</i>")
         lines.append("")
 
     if sentiment:
         fng = sentiment.get("fear_and_greed", {})
         val = fng.get("value", 50)
-        cls_name = fng.get("classification", "Neutral")
+        cls_name = escape(str(fng.get("classification", "Neutral")))
         avg7d = fng.get("historical_7d_avg", 50.0)
         lines.append(f"🌡️ <b>Сентимент (Fear & Greed):</b> <b>{val}/100</b> ({cls_name}, 7d ср: {avg7d})")
         if sentiment.get("alerts"):
             for al in sentiment["alerts"][:2]:
-                curr_str = ", ".join(al.get("currencies", []))
-                lines.append(f"  • ⚠️ <b>{al['type']}</b> ({curr_str}): {al['title']}")
+                curr_str = escape(", ".join(al.get("currencies", [])))
+                al_type = escape(str(al.get("type", "")))
+                al_title = escape(str(al.get("title", "")))
+                lines.append(f"  • ⚠️ <b>{al_type}</b> ({curr_str}): {al_title}")
         lines.append("")
 
     if options_alerts:
         lines.append("📈 <b>Опционные уровни Pinning (Deribit):</b>")
         for oa in options_alerts[:4]:
-            lines.append(f"  • <b>{oa['asset']}</b> (${oa['spot_price']:,.0f}): в {oa['distance_pct']:.1f}% от <code>{oa['instrument']}</code> (${oa['pinning_level']:,.0f})")
-            lines.append(f"    ➔ <i>{oa['reaction']}</i>")
+            oa_asset = escape(str(oa.get("asset", "")))
+            oa_inst = escape(str(oa.get("instrument", "")))
+            oa_react = escape(str(oa.get("reaction", "")))
+            lines.append(f"  • <b>{oa_asset}</b> (${oa['spot_price']:,.0f}): в {oa['distance_pct']:.1f}% от <code>{oa_inst}</code> (${oa['pinning_level']:,.0f})")
+            lines.append(f"    -> <i>{oa_react}</i>")
         lines.append("")
 
     if buy_triggers:
         lines.append("🎯 <b>Вход в зоны добора (Buy Zones):</b>")
         for bt in buy_triggers:
             c_str = f"${bt['current_price']:.2f}" if bt['current_price'] >= 1.0 else f"${bt['current_price']:.3f}"
-            lines.append(f"  • <b>{bt['symbol']}</b> ({c_str}, откат {bt['pullback_pct']:+.1f}%): Dry Powder <b>{bt['dry_powder']:.1f}%</b> ➔ <i>{bt['buy_zone']}</i>")
+            bt_sym = escape(str(bt.get("symbol", "")))
+            bt_zone = escape(str(bt.get("buy_zone", "")))
+            lines.append(f"  • <b>{bt_sym}</b> ({c_str}, откат {bt['pullback_pct']:+.1f}%): Dry Powder <b>{bt['dry_powder']:.1f}%</b> -> <i>{bt_zone}</i>")
         lines.append("")
 
     if anomalies:
         lines.append("🚨 <b>Рыночные аномалии за 24ч:</b>")
         for a in anomalies[:5]:
-            lines.append(f"  • <b>{a.get('name')}</b> ({a.get('symbol')}): {a.get('reason')} — <code>{a.get('metric_str')}</code>")
+            a_name = escape(str(a.get("name", "")))
+            a_sym = escape(str(a.get("symbol", "")))
+            a_reason = escape(str(a.get("reason", "")))
+            a_metric = escape(str(a.get("metric_str", "")))
+            lines.append(f"  • <b>{a_name}</b> ({a_sym}): {a_reason} — <code>{a_metric}</code>")
         lines.append("")
 
     if not anomalies and not buy_triggers:
