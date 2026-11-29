@@ -75,6 +75,16 @@ def test_parse_transfer_zero_or_invalid(tmp_path):
     }
     assert tracker.parse_transfer(empty_sym_tx, target_addr, "Wintermute", "Hot Wallet 1") is None
 
+    # Phishing/homoglyph spoofed symbol with zero-width characters or non-ASCII
+    spoofed_sym_tx = {
+        "tokenSymbol": "ꓴ឵ՏᎠ឵Ⲧ",
+        "value": "1000000",
+        "tokenDecimal": "6",
+        "from": "0x111",
+        "to": target_addr,
+    }
+    assert tracker.parse_transfer(spoofed_sym_tx, target_addr, "Wintermute", "Hot Wallet 1") is None
+
 
 def test_scan_all_mms_portfolio_cross_referencing(tmp_path):
     tracker = MMTracker(cache_dir=tmp_path)

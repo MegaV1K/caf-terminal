@@ -7,6 +7,7 @@ DEX pool seedings, and treasury tranches prior to public market movements.
 """
 
 import json
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -124,6 +125,10 @@ class MMTracker:
         ts_raw = tx.get("timeStamp") or "0"
 
         if not symbol or symbol == "UNKNOWN":
+            return None
+
+        # Filter out scam/dusting tokens with non-ASCII characters or homoglyphs
+        if not re.match(r"^[A-Za-z0-9_\-]{2,12}$", symbol):
             return None
 
         try:
