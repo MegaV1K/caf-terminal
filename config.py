@@ -23,6 +23,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
 ETHERSCAN_API_KEY = os.getenv("ETHERSCAN_API_KEY", "")
+BUBBLEMAPS_API_KEY = os.getenv("BUBBLEMAPS_API_KEY", "")
 
 # Telegram notifications (optional)
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
@@ -40,6 +41,10 @@ COINGECKO_TRENDING_URL = "https://api.coingecko.com/api/v3/search/trending"
 # Deribit Public API Endpoints (Free, no account/key required for public market data)
 DERIBIT_BASE_URL = "https://www.deribit.com/api/v2"
 DERIBIT_CACHE_TTL = int(os.getenv("DERIBIT_CACHE_TTL_MINUTES", "15")) * 60
+
+# DexScreener & Bubblemaps Endpoints
+DEXSCREENER_BASE_URL = "https://api.dexscreener.com"
+BUBBLEMAPS_API_URL = "https://api.bubblemaps.io/v0"
 
 # CryptoPanic & Market Sentiment Settings
 CRYPTOPANIC_API_KEY = os.getenv("CRYPTOPANIC_API_KEY", "")

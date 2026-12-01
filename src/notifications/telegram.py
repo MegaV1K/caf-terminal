@@ -153,10 +153,11 @@ def notify_daily_heartbeat(
     sentiment: Optional[Dict[str, Any]] = None,
     custodian_signals: Optional[List[Dict[str, Any]]] = None,
     mm_signals: Optional[List[Dict[str, Any]]] = None,
+    dex_signals: Optional[List[Dict[str, Any]]] = None,
 ) -> None:
     """
     Sends daily status report to Telegram.
-    If anomalies, buy_triggers, options_alerts, sentiment, custodian, or MM signals exist -> highlights them.
+    If anomalies, buy_triggers, options_alerts, sentiment, custodian, MM, or DEX signals exist -> highlights them.
     If calm -> confirms portfolio health and status.
     """
     from datetime import datetime
@@ -181,6 +182,16 @@ def notify_daily_heartbeat(
             mm_sym = escape(str(ms.get("symbol", "")))
             mm_dir = escape(str(ms.get("direction", "")))
             lines.append(f"  • <b>{mm_name}</b>: <code>{mm_sym}</code> ({amt_str}) -> <i>{mm_dir}</i>")
+        lines.append("")
+
+    if dex_signals:
+        lines.append("💧 <b>DEX-ликвидность (DexScreener / Холдеры):</b>")
+        for dx in dex_signals[:3]:
+            dx_sym = escape(str(dx.get("symbol", "")))
+            dx_chain = escape(str(dx.get("chain_id", "")))
+            ha = dx.get("holder_audit") or {}
+            dx_risk = escape(str(ha.get("concentration_risk", "UNKNOWN")))
+            lines.append(f"  • <b>{dx_sym}</b> ({dx_chain}): ликв. <code>${dx['liquidity_usd']:,.0f}</code> | Риск: <i>{dx_risk}</i>")
         lines.append("")
 
     if sentiment:

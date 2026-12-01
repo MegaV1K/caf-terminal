@@ -338,6 +338,26 @@ def run_daily_sensor(force_refresh: bool = False) -> List[Dict[str, Any]]:
             amt_str = f"{amt:,.1f}" if amt < 1_000_000 else f"{amt / 1_000_000:.2f}M"
             print(f"  • [{ms['mm_name']}] {ms['symbol']} ({amt_str} токенов): {ms['direction']} | {ms.get('portfolio_context', 'Radar')}")
 
+    # 7. DexScreener Liquidity & Holder Concentration Audit
+    dex_signals = []
+    try:
+        from src.scouts.dex_scout import DexBubbleScout
+        ds = DexBubbleScout()
+        candidates = [cs["asset_detected"] for cs in custodian_signals[:2] if cs.get("asset_detected")]
+        targets = list(dict.fromkeys(candidates + ["HYPE", "AAVE", "PENDLE"]))
+        dex_res = ds.scan_signals(targets=targets, force_refresh=force_refresh)
+        dex_signals = dex_res.get("signals", [])
+    except Exception as e:
+        print(f"[Warning] DexScreener audit notice: {e}")
+
+    if dex_signals:
+        print("\n" + "-" * 70)
+        print("💧 АУДИТ DEX-ЛИКВИДНОСТИ И ХОЛДЕРОВ (DEXSCREENER / BUBBLEMAPS):")
+        print("-" * 70)
+        for dx in dex_signals[:3]:
+            ha = dx.get("holder_audit") or {}
+            print(f"  • [{dx['symbol']} @ {dx['chain_id']}] Ликв: ${dx['liquidity_usd']:,.0f} | 24h Объем: ${dx['volume_24h']:,.0f} | Риск конц.: {ha.get('concentration_risk', 'UNKNOWN')}")
+
     print("\n" + "=" * 70)
     print("[Telegram] Отправка ежедневного отчёта...")
     try:
@@ -349,6 +369,7 @@ def run_daily_sensor(force_refresh: bool = False) -> List[Dict[str, Any]]:
             sentiment=sentiment_data,
             custodian_signals=custodian_signals,
             mm_signals=mm_signals,
+            dex_signals=dex_signals,
         )
         print("[OK] Ежедневный отчёт успешно доставлен в Telegram.")
     except Exception as e:

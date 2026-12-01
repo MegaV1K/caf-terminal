@@ -710,6 +710,8 @@ def main():
     parser.add_argument("--listings",   action="store_true", help="Алиас для --custodians")
     parser.add_argument("--mm",         action="store_true", help="[MM] Ончейн-скан кошельков Wintermute и DWF Labs")
     parser.add_argument("--mm-tracker", action="store_true", help="Алиас для --mm")
+    parser.add_argument("--dex",        action="store_true", help="[DEX] Аудит ликвидности DexScreener и концентрации холдеров")
+    parser.add_argument("--bubblemaps", action="store_true", help="Алиас для --dex")
     parser.add_argument("--radar",      action="store_true", help="Запустить поиск Emerging/Incubator проектов")
     parser.add_argument("--sentiment",  action="store_true", help="[Sentiment] Скан рыночного сентимента (Fear & Greed, CryptoPanic, RSS)")
     parser.add_argument("--news",       action="store_true", help="Алиас для --sentiment")
@@ -784,6 +786,9 @@ def main():
     elif args.mm or args.mm_tracker:
         from src.scouts.mm_tracker import run_mm_scan
         run_mm_scan(force_refresh=args.refresh)
+    elif args.dex or args.bubblemaps:
+        from src.scouts.dex_scout import run_dex_scan
+        run_dex_scan(symbol=args.symbol, force_refresh=args.refresh)
     elif args.asymmetric or args.alpha:
         run_asymmetric_screening(top_n=args.top, force_refresh=args.refresh)
     elif args.risk or args.risk_audit:
