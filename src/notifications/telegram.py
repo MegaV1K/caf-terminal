@@ -154,6 +154,7 @@ def notify_daily_heartbeat(
     custodian_signals: Optional[List[Dict[str, Any]]] = None,
     mm_signals: Optional[List[Dict[str, Any]]] = None,
     dex_signals: Optional[List[Dict[str, Any]]] = None,
+    liquidity_flow: Optional[Dict[str, Any]] = None,
 ) -> None:
     """
     Sends daily status report to Telegram.
@@ -193,6 +194,10 @@ def notify_daily_heartbeat(
             dx_risk = escape(str(ha.get("concentration_risk", "UNKNOWN")))
             lines.append(f"  • <b>{dx_sym}</b> ({dx_chain}): ликв. <code>${dx['liquidity_usd']:,.0f}</code> | Риск: <i>{dx_risk}</i>")
         lines.append("")
+
+    if liquidity_flow:
+        from src.scouts.liquidity_flow import format_liquidity_telegram_lines
+        lines.extend(format_liquidity_telegram_lines(liquidity_flow))
 
     if sentiment:
         fng = sentiment.get("fear_and_greed", {})

@@ -358,18 +358,24 @@ def run_daily_sensor(force_refresh: bool = False) -> List[Dict[str, Any]]:
             ha = dx.get("holder_audit") or {}
             print(f"  • [{dx['symbol']} @ {dx['chain_id']}] Ликв: ${dx['liquidity_usd']:,.0f} | 24h Объем: ${dx['volume_24h']:,.0f} | Риск конц.: {ha.get('concentration_risk', 'UNKNOWN')}")
 
+    # 8. Macro Stablecoin, Tether Treasury & Jupiter DCA Liquidity Flow
+    liquidity_flow = None
+    try:
+        from src.scouts.liquidity_flow import LiquidityFlowScout
+        liquidity_flow = LiquidityFlowScout().scan_liquidity_flows(force_refresh=force_refresh)
+        m = liquidity_flow.get("stablecoin_macro") or {}
+        print(f"\n💵 ЛИКВИДНОСТЬ (USDT/USDC): {m.get('regime', 'UNKNOWN')} | 24ч: {m.get('net_24h_usd', 0)/1e6:+.1f}M | 7д: {m.get('net_7d_usd', 0)/1e6:+.1f}M")
+    except Exception as e:
+        print(f"[Warning] Liquidity flow notice: {e}")
+
     print("\n" + "=" * 70)
     print("[Telegram] Отправка ежедневного отчёта...")
     try:
         from src.notifications.telegram import notify_daily_heartbeat
         notify_daily_heartbeat(
-            anomalies,
-            buy_triggers,
-            options_alerts=pinning_alerts,
-            sentiment=sentiment_data,
-            custodian_signals=custodian_signals,
-            mm_signals=mm_signals,
-            dex_signals=dex_signals,
+            anomalies, buy_triggers, options_alerts=pinning_alerts, sentiment=sentiment_data,
+            custodian_signals=custodian_signals, mm_signals=mm_signals, dex_signals=dex_signals,
+            liquidity_flow=liquidity_flow,
         )
         print("[OK] Ежедневный отчёт успешно доставлен в Telegram.")
     except Exception as e:

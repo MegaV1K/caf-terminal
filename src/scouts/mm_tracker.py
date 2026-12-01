@@ -49,6 +49,15 @@ class MMTracker:
     # Common generic stablecoins and gas tokens to label appropriately
     COMMON_TOKENS = {"USDT", "USDC", "DAI", "WETH", "WBTC", "BUSD", "FDUSD", "USDE"}
 
+    # Known CEX hot/deposit addresses for CEX Inflow dump risk detection
+    KNOWN_CEX_WALLETS = {
+        "0x28c6c06298d514db089934071355e5743bf21d60": "Binance Hot Wallet 14",
+        "0x21a31ee1afc51d94c2efccaa2092ad1028285549": "Binance Hot Wallet 15",
+        "0xdfd5293d8e347dfe59e90efd55b2956a1343963d": "Binance Hot Wallet 16",
+        "0x5041ed759dd4afc3a72b8192c143f72f4724081a": "OKX Hot Wallet",
+        "0xf89d7b9c864f589bbf53a82105107622b35eaa40": "Bybit Hot Wallet",
+    }
+
     def __init__(self, cache_ttl: int = 3600, cache_dir: Optional[Path] = None):
         self.cache_ttl = cache_ttl
         self.cache_dir = cache_dir or CACHE_DIR
@@ -140,9 +149,20 @@ class MMTracker:
         if amount <= 0.0:
             return None
 
-        # Determine flow direction
+        # Determine flow direction and CEX dump warning
         is_incoming = to_addr == target_address.lower()
-        direction = "INCOMING (Receipt/Loan)" if is_incoming else "OUTGOING (Deposit/DEX)"
+        is_stable = symbol in self.COMMON_TOKENS
+        cex_dest = self.KNOWN_CEX_WALLETS.get(to_addr)
+
+        if is_incoming:
+            direction = "INCOMING (Receipt/Loan)"
+            signal_type = "Treasury/Liquidity Flow" if not is_stable else "Stablecoin Inventory"
+        elif cex_dest and not is_stable:
+            direction = f"CEX_INFLOW_DUMP_RISK ({cex_dest})"
+            signal_type = "CEX Deposit Dump Warning"
+        else:
+            direction = "OUTGOING (Deposit/DEX)"
+            signal_type = "Treasury/Liquidity Flow" if not is_stable else "Stablecoin Inventory"
 
         # Format timestamp
         try:
@@ -150,9 +170,6 @@ class MMTracker:
             date_str = dt.strftime("%Y-%m-%d %H:%M:%S UTC")
         except Exception:
             date_str = "N/A"
-
-        is_stable = symbol in self.COMMON_TOKENS
-        signal_type = "Treasury/Liquidity Flow" if not is_stable else "Stablecoin Inventory"
 
         return {
             "mm_name": mm_name,

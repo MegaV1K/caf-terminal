@@ -33,7 +33,7 @@ def test_parse_transfer_incoming_and_outgoing(tmp_path):
     assert "INCOMING" in parsed_in["direction"]
     assert parsed_in["signal_type"] == "Treasury/Liquidity Flow"
 
-    # Outgoing transfer: MM to DEX/CEX
+    # Outgoing transfer: MM to DEX/CEX (stablecoin stays Stablecoin Inventory)
     outgoing_tx = {
         "tokenSymbol": "USDT",
         "tokenName": "Tether USD",
@@ -51,6 +51,23 @@ def test_parse_transfer_incoming_and_outgoing(tmp_path):
     assert parsed_out["amount"] == 100000.0
     assert "OUTGOING" in parsed_out["direction"]
     assert parsed_out["signal_type"] == "Stablecoin Inventory"
+
+    # Outgoing non-stable token to Binance Hot Wallet triggers CEX Inflow Dump Risk
+    cex_dump_tx = {
+        "tokenSymbol": "AUCTION",
+        "tokenName": "Bounce Token",
+        "contractAddress": "0xa9b1eb5908cfc3cdf91f9b8b3a74108598009096",
+        "from": target_addr,
+        "to": "0x28c6c06298d514db089934071355e5743bf21d60",
+        "value": "50000000000000000000000",
+        "tokenDecimal": "18",
+        "hash": "0xddd444",
+        "timeStamp": "1795000100",
+    }
+    parsed_dump = tracker.parse_transfer(cex_dump_tx, target_addr, "DWF Labs", "Trading 1")
+    assert parsed_dump is not None
+    assert "CEX_INFLOW_DUMP_RISK" in parsed_dump["direction"]
+    assert parsed_dump["signal_type"] == "CEX Deposit Dump Warning"
 
 
 def test_parse_transfer_zero_or_invalid(tmp_path):
