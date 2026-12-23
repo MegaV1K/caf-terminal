@@ -20,6 +20,17 @@ GATE_FUTURES_TICKERS_URL = "https://api.gateio.ws/api/v4/futures/usdt/tickers"
 GATE_SPOT_TICKERS_URL = "https://api.gateio.ws/api/v4/spot/tickers"
 GATE_FUNDING_RATE_URL = "https://api.gateio.ws/api/v4/futures/usdt/funding_rate"
 PENDLE_MARKETS_URL = "https://api-v2.pendle.finance/core/v1/1/markets"
+DEFILLAMA_POOLS_URL = "https://yields.llama.fi/pools"
+
+APPROVED_DEX_PROJECTS = {
+    "uniswap-v3",
+    "aerodrome-slipstream",
+    "aerodrome-v1",
+    "curve-dex",
+    "balancer-v2",
+    "pancakeswap-amm-v3",
+    "velodrome-v2",
+}
 
 
 class LiveYieldScout:
@@ -252,3 +263,74 @@ class LiveYieldScout:
             print(f"[LiveYieldScout] Pendle API fetch error: {e}")
 
         return pt_markets
+
+    @staticmethod
+    def _is_aerodrome_eth_btc_pair(project: str, symbol: str) -> bool:
+        """Excludes ETH+BTC/bBTC pools on Aerodrome due to single-asset lock-in risk."""
+        if "aerodrome" not in project.lower():
+            return False
+        tokens = {t.strip().upper() for t in symbol.replace("/", "-").split("-")}
+        has_eth = bool(tokens & {"ETH", "WETH"})
+        has_btc = bool(tokens & {"BTC", "WBTC", "BBTC", "CBBTC"})
+        return has_eth and has_btc
+
+    def fetch_dex_lp_pools(
+        self,
+        min_tvl_usd: float = 1_300_000.0,
+        min_volume_1d_usd: float = 100_000.0,
+        allowed_projects: Optional[set] = None,
+        limit: int = 20,
+        force_refresh: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """
+        Screens DEX LP pools via DeFiLlama Yields API.
+        Ranks by organic 24h Volume/TVL ratio instead of headline APR,
+        enforces >= $1.3M TVL floor, and filters approved DEX venues.
+        """
+        cache_file = self.cache_dir / "defillama_dex_lp_cache.json"
+        if not force_refresh:
+            cached = self._get_cached(cache_file)
+            if cached:
+                return cached[:limit]
+
+        projects = allowed_projects or APPROVED_DEX_PROJECTS
+        pools: List[Dict[str, Any]] = []
+        try:
+            res = requests.get(DEFILLAMA_POOLS_URL, headers=self.headers, timeout=12)
+            if res.status_code != 200:
+                return []
+
+            raw_pools = res.json().get("data", [])
+            for p in raw_pools:
+                project = (p.get("project") or "").lower()
+                if project not in projects:
+                    continue
+
+                tvl = float(p.get("tvlUsd") or 0.0)
+                vol_1d = float(p.get("volumeUsd1d") or 0.0)
+                if tvl < min_tvl_usd or vol_1d < min_volume_1d_usd:
+                    continue
+
+                symbol = p.get("symbol") or ""
+                if self._is_aerodrome_eth_btc_pair(project, symbol):
+                    continue
+
+                vol_tvl_ratio = round(vol_1d / tvl, 4)
+                pools.append({
+                    "pool_id": p.get("pool") or "",
+                    "chain": p.get("chain") or "",
+                    "project": project,
+                    "symbol": symbol,
+                    "tvl_usd": round(tvl, 0),
+                    "volume_1d_usd": round(vol_1d, 0),
+                    "vol_tvl_ratio": vol_tvl_ratio,
+                    "apy_base_pct": round(float(p.get("apyBase") or 0.0), 2),
+                    "apy_reward_pct": round(float(p.get("apyReward") or 0.0), 2),
+                })
+
+            pools.sort(key=lambda x: x["vol_tvl_ratio"], reverse=True)
+            self._save_cache(cache_file, pools)
+        except Exception as e:
+            print(f"[LiveYieldScout] DeFiLlama LP fetch error: {e}")
+
+        return pools[:limit]

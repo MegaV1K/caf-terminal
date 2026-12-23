@@ -144,3 +144,67 @@ class CuratorRiskGate:
             "recommended_rwa_instruments": ["sUSDS (Sky/Maker)", "USDY (Ondo RWA)", "BUIDL (BlackRock/Securitize)"],
             "rationale": rationale,
         }
+
+    def audit_lst_depeg_risk(
+        self,
+        lst_symbol: str,
+        dex_price_usd: float,
+        fair_peg_price_usd: float,
+        has_verified_backing: bool = True,
+        max_depeg_pct: float = 1.0,
+    ) -> Dict[str, Any]:
+        """
+        Audits Liquid Staking Token (LST) peg deviation on DEXs and provider backing.
+        Flags unbacked LSTs or DEX depegs exceeding max_depeg_pct.
+        """
+        flags: List[str] = []
+        if not has_verified_backing:
+            flags.append(f"LST_UNBACKED: {lst_symbol} lacks verified underlying reserve backing.")
+
+        depeg_pct = 0.0
+        if fair_peg_price_usd > 0:
+            depeg_pct = round(abs(dex_price_usd - fair_peg_price_usd) / fair_peg_price_usd * 100.0, 3)
+
+        if depeg_pct > max_depeg_pct:
+            flags.append(
+                f"LST_DEPEG_WARNING: {lst_symbol} DEX price deviates by {depeg_pct:.2f}% "
+                f"(limit: {max_depeg_pct:.2f}%)."
+            )
+
+        is_safe = len(flags) == 0
+        return {
+            "lst_symbol": lst_symbol,
+            "dex_price_usd": dex_price_usd,
+            "fair_peg_price_usd": fair_peg_price_usd,
+            "depeg_pct": depeg_pct,
+            "has_verified_backing": has_verified_backing,
+            "is_safe": is_safe,
+            "verdict": "APPROVED" if is_safe else "REJECTED_OR_BLOCKED",
+            "flags": flags,
+        }
+
+    def audit_cgs_leverage(
+        self,
+        collateral_usd: float,
+        borrowed_usd: float,
+        max_borrow_ratio_pct: float = 30.0,
+    ) -> Dict[str, Any]:
+        """
+        Enforces CGS borrow cap (default <= 30% of collateral value) for lending/LP positions.
+        """
+        if collateral_usd <= 0:
+            ratio_pct = 100.0 if borrowed_usd > 0 else 0.0
+        else:
+            ratio_pct = round(borrowed_usd / collateral_usd * 100.0, 2)
+
+        is_within_limit = ratio_pct <= max_borrow_ratio_pct and collateral_usd > 0
+        max_allowed_borrow_usd = round(max(collateral_usd, 0.0) * (max_borrow_ratio_pct / 100.0), 2)
+        return {
+            "collateral_usd": collateral_usd,
+            "borrowed_usd": borrowed_usd,
+            "borrow_ratio_pct": ratio_pct,
+            "max_borrow_ratio_pct": max_borrow_ratio_pct,
+            "max_allowed_borrow_usd": max_allowed_borrow_usd,
+            "is_within_limit": is_within_limit,
+            "verdict": "APPROVED" if is_within_limit else "REJECTED_OR_BLOCKED",
+        }

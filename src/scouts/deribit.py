@@ -216,6 +216,7 @@ class DeribitScout:
 
         iv_values = [float(x.get("mark_iv") or 0.0) for x in summary if float(x.get("mark_iv") or 0.0) > 0]
         avg_iv = round(sum(iv_values) / len(iv_values), 1) if iv_values else 0.0
+        levels = DerivativesRiskEngine.calculate_max_pain_and_walls(summary, currency=currency_upper)
 
         return {
             "empty": False,
@@ -229,6 +230,10 @@ class DeribitScout:
             "call_open_interest": round(call_oi, 1),
             "put_open_interest": round(put_oi, 1),
             "put_call_ratio": pc_ratio,
+            "max_pain_strike": levels["max_pain_strike"],
+            "call_wall_strike": levels["call_wall_strike"],
+            "put_wall_strike": levels["put_wall_strike"],
+            "inflection_midpoint": levels["inflection_midpoint"],
             "sentiment": (
                 "BULLISH_SKEW (Low Put/Call Ratio)"
                 if pc_ratio < 0.65

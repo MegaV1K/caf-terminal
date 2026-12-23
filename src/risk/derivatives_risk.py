@@ -8,6 +8,7 @@ Implements institutional rules derived from crypto options and derivatives tradi
 4. Open Interest (OI) Pinning & Institutional Delta-Hedge Break-Even Zones.
 """
 
+import re
 from typing import Any, Dict, List, Optional
 
 
@@ -210,3 +211,110 @@ class DerivativesRiskEngine:
             })
 
         return results
+
+    @classmethod
+    def calculate_max_pain_and_walls(
+        cls,
+        book_summary: List[Dict[str, Any]],
+        currency: str = "ETH",
+    ) -> Dict[str, Any]:
+        """
+        Computes Max Pain strike, Call Wall, Put Wall, and Inflection Midpoint
+        from Deribit option book summary items.
+        """
+        currency_upper = currency.upper()
+        pattern = re.compile(rf"^{currency_upper}-([A-Z0-9]+)-(\d+)-([CP])$")
+        calls_oi: Dict[float, float] = {}
+        puts_oi: Dict[float, float] = {}
+
+        for item in book_summary:
+            inst = item.get("instrument_name", "")
+            match = pattern.match(inst)
+            if not match:
+                continue
+            strike = float(match.group(2))
+            opt_type = match.group(3)
+            oi = float(item.get("open_interest") or 0.0)
+            if oi <= 0:
+                continue
+            if opt_type == "C":
+                calls_oi[strike] = calls_oi.get(strike, 0.0) + oi
+            else:
+                puts_oi[strike] = puts_oi.get(strike, 0.0) + oi
+
+        all_strikes = sorted(set(calls_oi.keys()) | set(puts_oi.keys()))
+        if not all_strikes:
+            return {
+                "max_pain_strike": None,
+                "call_wall_strike": None,
+                "put_wall_strike": None,
+                "inflection_midpoint": None,
+            }
+
+        best_strike = all_strikes[0]
+        min_pain = float("inf")
+        for candidate in all_strikes:
+            pain = 0.0
+            for k, oi in calls_oi.items():
+                if candidate > k:
+                    pain += (candidate - k) * oi
+            for k, oi in puts_oi.items():
+                if candidate < k:
+                    pain += (k - candidate) * oi
+            if pain < min_pain:
+                min_pain = pain
+                best_strike = candidate
+
+        call_wall = max(calls_oi, key=lambda k: calls_oi[k]) if calls_oi else None
+        put_wall = max(puts_oi, key=lambda k: puts_oi[k]) if puts_oi else None
+        inflection = (
+            round((call_wall + put_wall) / 2.0, 2)
+            if (call_wall is not None and put_wall is not None)
+            else None
+        )
+
+        return {
+            "max_pain_strike": best_strike,
+            "call_wall_strike": call_wall,
+            "put_wall_strike": put_wall,
+            "inflection_midpoint": inflection,
+        }
+
+    @classmethod
+    def evaluate_macro_rehedge_window(
+        cls,
+        minutes_to_macro_event: Optional[float] = None,
+        minutes_since_macro_event: Optional[float] = None,
+        hours_to_expiry: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """
+        Guards against empty-orderbook whipsaws and MM delta re-hedging around
+        major macro releases (NFP/CPI/FOMC) and the 08:00 UTC options expiry.
+        """
+        flags: List[str] = []
+        regime = "NORMAL_GEX_REGIME"
+
+        if minutes_to_macro_event is not None and 0 <= minutes_to_macro_event <= 30.0:
+            regime = "BLOCK_NEW_ENTRIES_PRE_EVENT"
+            flags.append(
+                f"PRE_MACRO_THIN_BOOK: {minutes_to_macro_event:.0f}m to release; "
+                "MMs pull depth and GEX/MaxPain pinning can fail."
+            )
+        elif minutes_since_macro_event is not None and 0 <= minutes_since_macro_event < 15.0:
+            regime = "COOLDOWN_REHEDGE_WINDOW"
+            flags.append(
+                f"POST_MACRO_REHEDGE: {minutes_since_macro_event:.0f}m since release (<15m); "
+                "wait for MM delta re-hedging before trusting Call/Put walls."
+            )
+        elif hours_to_expiry is not None and 0 <= hours_to_expiry <= 2.0:
+            regime = "EXPIRY_SHAKEOUT_WINDOW"
+            flags.append(
+                f"PRE_EXPIRY_WINDOW: {hours_to_expiry:.1f}h to 08:00 UTC expiry; "
+                "expect stop-hunt shakeouts before pinning."
+            )
+
+        return {
+            "regime": regime,
+            "allow_gex_entries": regime == "NORMAL_GEX_REGIME",
+            "flags": flags,
+        }

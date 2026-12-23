@@ -517,6 +517,14 @@ def run_deribit_analysis(currency: str = "ETH", force_refresh: bool = False):
     print(f"Открытый интерес (OI):         {data['total_open_interest_coins']:,.1f} {curr} (${data['total_open_interest_usd']:,.0f})")
     print(f"Суточный объём торгов:         ${data['total_24h_volume_usd']:,.0f}")
     print(f"Put / Call Ratio (по OI):      {data['put_call_ratio']} ➔ {data['sentiment']}")
+    if data.get("max_pain_strike") is not None:
+        print(f"Max Pain Strike:               ${data['max_pain_strike']:,.0f}")
+    if data.get("call_wall_strike") is not None:
+        print(f"Call Wall (Сопротивление):     ${data['call_wall_strike']:,.0f}")
+    if data.get("put_wall_strike") is not None:
+        print(f"Put Wall (Поддержка):          ${data['put_wall_strike']:,.0f}")
+    if data.get("inflection_midpoint") is not None:
+        print(f"Inflection Midpoint:           ${data['inflection_midpoint']:,.2f}")
 
     print("\n" + "-" * 85)
     print(f"{'Контракт':<22} {'Тип':<6} {'Страйк':<10} {'OI (монет)':<12} {'Премия ($)':<12} {'Pinning Уровень':<18}")
@@ -580,6 +588,14 @@ def run_market_neutral(notional_usd: float = 100_000.0):
             print(f"   • {pt['pt_symbol']} (Экспирация: {pt['expiry_date']}): Фикс. доход {pt['implied_fixed_apy_pct']:.2f}% APY | Дисконт: {pt['discount_pct']:.2f}% | Ликвидность: ${pt['liquidity_usd']:,.0f}")
     else:
         print("   • На Pendle V2 нет активных пулов с APY >= 5.0%.")
+
+    print("\n4. 🌊 ОТОБРАННЫЕ DEX LP ПУЛЫ (CGS: TVL >= $1.3M, РАНЖИРОВАНИЕ ПО VOL/TVL):")
+    lp_pools = scout.fetch_dex_lp_pools(min_tvl_usd=1_300_000.0, limit=5)
+    if lp_pools:
+        for lp in lp_pools:
+            print(f"   • [{lp['chain']}] {lp['project']} {lp['symbol']}: Vol/TVL {lp['vol_tvl_ratio']:.2f}x | TVL: ${lp['tvl_usd']:,.0f} | 24h Vol: ${lp['volume_1d_usd']:,.0f} | Base APY: {lp['apy_base_pct']:.1f}%")
+    else:
+        print("   • Нет доступных DEX LP пулов, прошедших фильтр CGS.")
     print("=" * 75)
 
 
