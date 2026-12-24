@@ -1,6 +1,9 @@
 name: Poly-Deribit Barrier Scanner
 
 on:
+  push:
+    paths:
+      - ".github/workflows/poly_deribit_scan.yml"
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
@@ -23,8 +26,18 @@ jobs:
       - name: Install dependencies
         run: pip install requests
 
+      - name: Check cutoff date (run through Monday 2026-12-28 inclusive)
+        run: |
+          if [ "$(date -u +%Y%m%d)" -gt "20261228" ]; then
+            echo "Cutoff date 2026-12-28 passed. Skipping scan."
+            exit 0
+          fi
+
       - name: Run Deribit vs Polymarket scanner
-        run: python -m src.scouts.poly_deribit_scanner
+        run: |
+          if [ "$(date -u +%Y%m%d)" -le "20261228" ]; then
+            python -m src.scouts.poly_deribit_scanner
+          fi
 
       - name: Commit and push updated snapshots
         run: |
