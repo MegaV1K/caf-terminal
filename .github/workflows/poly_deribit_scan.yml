@@ -26,16 +26,16 @@ jobs:
       - name: Install dependencies
         run: pip install requests
 
-      - name: Check cutoff date (run through Monday 2026-12-28 inclusive)
+      - name: Check cutoff date (run through Sunday 2027-01-10 inclusive)
         run: |
-          if [ "$(date -u +%Y%m%d)" -gt "20261228" ]; then
-            echo "Cutoff date 2026-12-28 passed. Skipping scan."
+          if [ "$(date -u +%Y%m%d)" -gt "20270110" ]; then
+            echo "Cutoff date 2027-01-10 passed. Skipping scan."
             exit 0
           fi
 
       - name: Run Deribit vs Polymarket scanner
         run: |
-          if [ "$(date -u +%Y%m%d)" -le "20261228" ]; then
+          if [ "$(date -u +%Y%m%d)" -le "20270110" ]; then
             python -m src.scouts.poly_deribit_scanner
           fi
 
